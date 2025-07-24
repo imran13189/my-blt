@@ -3,8 +3,10 @@ import {
     Alert,
     PermissionsAndroid,
     Platform,
+    SafeAreaView,
     StatusBar,
     View,
+    StyleSheet 
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import {
@@ -36,7 +38,6 @@ const App = () => {
                 Alert.alert('Error', err.message || 'Failed to initialize printer');
             }
         };
-
         init();
     }, []);
 
@@ -85,15 +86,29 @@ const App = () => {
     };
 
     return (
-        <View style={{ flex: 1, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0 }}>
+        <SafeAreaView style={styles.safeArea}>
             <WebView
                 source={{ uri: 'https://pos.sipaz.in' }}
                 javaScriptEnabled
                 domStorageEnabled
                 onMessage={onMessage}
+                 style={styles.webView}
             />
-        </View>
+        </SafeAreaView>
     );
 };
+
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
+    backgroundColor: '#fff',
+  },
+  webView: {
+    flex: 1,
+  },
+});
+
 
 export default App;
