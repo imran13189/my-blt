@@ -88,11 +88,13 @@ const App = () => {
     return (
         <SafeAreaView style={styles.safeArea}>
             <WebView
-                source={{ uri: 'https://pos.sipaz.in' }}
+                source={{ uri: 'https://nexbillpos.com' }}
                 javaScriptEnabled
                 domStorageEnabled
                 onMessage={onMessage}
-                 style={styles.webView}
+                style={styles.webView}
+                androidLayerType="hardware"
+                setSupportMultipleWindows={false}
             />
         </SafeAreaView>
     );
