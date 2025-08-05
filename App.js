@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
     Alert,
     PermissionsAndroid,
@@ -11,6 +11,8 @@ import {
     FlatList,
     StyleSheet,
     Modal,
+    Linking,
+    BackHandler,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
@@ -18,6 +20,8 @@ import {
     BLEPrinter,
     COMMANDS,
 } from 'react-native-thermal-receipt-printer-image-qr';
+import { BleManager, State } from 'react-native-ble-plx';
+
 
 const PRINTER_KEY = 'SELECTED_PRINTER';
 
@@ -26,29 +30,85 @@ const App = () => {
     const [connectedPrinterMac, setConnectedPrinterMac] = useState(null);
     const [selectedPrinter, setSelectedPrinter] = useState(null);
     const [settingsVisible, setSettingsVisible] = useState(false);
+    const webViewRef = useRef(null);
 
-    useEffect(() => {
-        const init = async () => {
-            await requestPermissions();
-            try {
-                BLEPrinter.init();
-                const devices = await BLEPrinter.getDeviceList();
-                setPrinterList(devices);
+  const manager = new BleManager();
 
-                const savedMac = await AsyncStorage.getItem(PRINTER_KEY);
-                if (savedMac) {
-                    setSelectedPrinter(savedMac);
-                }
+const init = async () => {
+    await requestPermissions();
 
-                if (devices.length === 0) {
-                    Alert.alert('No Devices', 'No Bluetooth printers found.');
-                }
-            } catch (err) {
-                Alert.alert('Error', err.message || 'Failed to initialize printer');
-            }
-        };
-        init();
-    }, []);
+    manager.onStateChange((state) => {
+        if (state === State.PoweredOn) {
+            initializePrinterList();
+        } else {
+            Alert.alert(
+                'Bluetooth Disabled',
+                'Please enable Bluetooth to use the printer.',
+                [
+                    {
+                        text: 'Open Settings',
+                        onPress: () => {
+                            if (Platform.OS === 'android') {
+                                Linking.openSettings();
+                            } else {
+                                Linking.openURL('App-Prefs:root=Bluetooth');
+                            }
+                        },
+                    },
+                    { text: 'Cancel', style: 'cancel' },
+                ]
+            );
+        }
+    }, true);
+};
+
+const initializePrinterList = async () => {
+    try {
+        BLEPrinter.init();
+        const devices = await BLEPrinter.getDeviceList();
+        setPrinterList(devices);
+
+        const savedMac = await AsyncStorage.getItem(PRINTER_KEY);
+        if (savedMac) {
+            setSelectedPrinter(savedMac);
+        }
+
+        if (devices.length === 0) {
+            Alert.alert('No Devices', 'No Bluetooth printers found.');
+        }
+    } catch (err) {
+        Alert.alert('Error', err.message || 'Failed to initialize printer');
+    }
+};
+
+useEffect(() => {
+   init();
+    return () => manager.destroy(); // Cleanup
+}, []);
+
+useEffect(() => {
+    const backAction = async () => {
+        if (webViewRef.current && webViewRef.current.canGoBack) {
+            webViewRef.current.injectJavaScript(`
+                (function() {
+                    if (window.history && window.history.length > 1) {
+                        window.history.back();
+                        return true;
+                    }
+                    return false;
+                })();
+            `);
+            return true;
+        }
+        BackHandler.exitApp();
+        return true;
+    };
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+
+    return () => backHandler.remove();
+}, []);
+
 
     const requestPermissions = async () => {
         if (Platform.OS === 'android') {
@@ -94,14 +154,29 @@ const App = () => {
     };
 
     const onMessage = async (e) => {
-    const msg = e.nativeEvent.data;
+        const msg = e.nativeEvent.data;
 
-    if (msg === 'OPEN_SETTINGS') {
-        setSettingsVisible(true);
-    } else {
-        await connectAndPrint(msg);
-    }
-};
+        if (msg === 'OPEN_SETTINGS') {
+            init();
+            setSettingsVisible(true);
+        } else if (msg === 'navigationStateChange') {
+            // Check if we can actually go back
+            if (webViewRef.current) {
+                webViewRef.current.injectJavaScript(`
+                    (function() {
+                        window.ReactNativeWebView.postMessage('canGoBack:' + (window.history.length > 1));
+                    })();
+                `);
+            }
+        } else if (msg.startsWith('canGoBack:')) {
+            const canGoBack = msg.split(':')[1] === 'true';
+            if (webViewRef.current) {
+                webViewRef.current.canGoBack = canGoBack;
+            }
+        } else {
+            await connectAndPrint(msg);
+        }
+    };
 
 
     const selectPrinter = async (mac) => {
@@ -124,24 +199,31 @@ const App = () => {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <View style={styles.header}>
-                <Text style={styles.title}>NexBill POS</Text>
-                <TouchableOpacity
-                    style={styles.settingsButton}
-                    onPress={() => setSettingsVisible(true)}
-                >
-                    <Text style={styles.settingsText}>Settings</Text>
-                </TouchableOpacity>
-            </View>
+      
 
             <WebView
-                source={{ uri: 'https://nexbillpos.com' }}
+                ref={webViewRef}
+                source={{ uri: 'https://nexbillpos.com/sales' }}
                 javaScriptEnabled
                 domStorageEnabled
                 onMessage={onMessage}
+                onNavigationStateChange={(navState) => {
+                    webViewRef.current.canGoBack = navState.canGoBack;
+                }}
                 style={styles.webView}
                 androidLayerType="hardware"
                 setSupportMultipleWindows={false}
+                injectedJavaScript={`
+                    (function() {
+                        window.addEventListener('popstate', function() {
+                            window.ReactNativeWebView.postMessage('navigationStateChange');
+                        });
+                        window.addEventListener('load', function() {
+                            window.ReactNativeWebView.postMessage('navigationStateChange');
+                        });
+                        true;
+                    })();
+                `}
             />
 
             {/* Settings Modal */}
