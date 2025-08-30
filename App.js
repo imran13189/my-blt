@@ -13,6 +13,7 @@ import {
     Modal,
     Linking,
     BackHandler,
+    ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
@@ -26,6 +27,7 @@ import { BleManager, State } from 'react-native-ble-plx';
 const PRINTER_KEY = 'SELECTED_PRINTER';
 
 const App = () => {
+      const [loading, setLoading] = useState(true);
     const [printerList, setPrinterList] = useState([]);
     const [connectedPrinterMac, setConnectedPrinterMac] = useState(null);
     const [selectedPrinter, setSelectedPrinter] = useState(null);
@@ -198,51 +200,72 @@ useEffect(() => {
     );
 
     return (
-        <SafeAreaView style={styles.safeArea}>
-      
-
-            <WebView
-                ref={webViewRef}
-                source={{ uri: 'https://nexbillpos.com/sales' }}
-                javaScriptEnabled
-                domStorageEnabled
-                onMessage={onMessage}
-                onNavigationStateChange={(navState) => {
-                    webViewRef.current.canGoBack = navState.canGoBack;
-                }}
-                style={styles.webView}
-                androidLayerType="hardware"
-                setSupportMultipleWindows={false}
-                injectedJavaScript={`
-                    (function() {
-                        window.addEventListener('popstate', function() {
-                            window.ReactNativeWebView.postMessage('navigationStateChange');
-                        });
-                        window.addEventListener('load', function() {
-                            window.ReactNativeWebView.postMessage('navigationStateChange');
-                        });
-                        true;
-                    })();
-                `}
-            />
+      <SafeAreaView style={styles.safeArea}>
+            {/* WebView */}
+            <View style={{ flex: 1 }}>
+                {loading && (
+                    <ActivityIndicator
+                        size="large"
+                        color="#0000ff"
+                        style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: [{ translateX: -15 }, { translateY: -15 }],
+                            zIndex: 1,
+                        }}
+                    />
+                )}
+                <WebView
+                    ref={webViewRef}
+                    source={{ uri: 'https://nexbillpos.com/sales' }}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    onMessage={onMessage}
+                    onNavigationStateChange={(navState) => {
+                        webViewRef.current.canGoBack = navState.canGoBack;
+                    }}
+                    style={{ flex: 1 }}
+                    androidLayerType="hardware"
+                    setSupportMultipleWindows={false}
+                    onLoadEnd={() => setLoading(false)}
+                    injectedJavaScript={`
+                        (function() {
+                            window.addEventListener('popstate', function() {
+                                window.ReactNativeWebView.postMessage('navigationStateChange');
+                            });
+                            window.addEventListener('load', function() {
+                                window.ReactNativeWebView.postMessage('navigationStateChange');
+                            });
+                            true;
+                        })();
+                    `}
+                />
+            </View>
 
             {/* Settings Modal */}
             <Modal visible={settingsVisible} animationType="slide">
-                <SafeAreaView style={styles.modalContainer}>
-                    <Text style={styles.modalTitle}>Select a Printer</Text>
+                <SafeAreaView style={{ flex: 1, padding: 20 }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold' }}>Select a Printer</Text>
                     <FlatList
                         data={printerList}
                         keyExtractor={item => item.inner_mac_address}
                         renderItem={renderPrinterItem}
                         ListEmptyComponent={
-                            <Text style={styles.noDeviceText}>No printers found.</Text>
+                            <Text>No printers found.</Text>
                         }
                     />
                     <TouchableOpacity
-                        style={styles.closeButton}
+                        style={{
+                            marginTop: 20,
+                            padding: 10,
+                            backgroundColor: 'black',
+                            borderRadius: 5,
+                            alignItems: 'center',
+                        }}
                         onPress={() => setSettingsVisible(false)}
                     >
-                        <Text style={styles.closeText}>Close</Text>
+                        <Text style={{ color: 'white' }}>Close</Text>
                     </TouchableOpacity>
                 </SafeAreaView>
             </Modal>
