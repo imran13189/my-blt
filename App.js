@@ -15,6 +15,7 @@ import {
     BackHandler,
     ActivityIndicator
 } from 'react-native';
+import { buildReceiptText } from './utils/receiptFormatter';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 import {
@@ -140,14 +141,14 @@ useEffect(() => {
 
             const opts = {
                 beep: false,
-                cut: false,
+                cut: true,
                 encoding: 'GBK',
                 widthtimes: 1,
                 heighttimes: 1,
             };
 
-            await BLEPrinter.printText(`${COMMANDS.TEXT_FORMAT.TXT_FONT_A}${text}\n`, opts);
-            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_A}Thank you!\n`, opts);
+            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_A}${text}\n`, opts);
+            //await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_B}Thank you!\n`, opts);
 
             Alert.alert('Success', 'Printed successfully!');
         } catch (err) {
@@ -156,27 +157,74 @@ useEffect(() => {
     };
 
     const onMessage = async (e) => {
-        const msg = e.nativeEvent.data;
+        const raw = e.nativeEvent.data;
+        debugger;
+        // Try to parse as JSON
+        let parsed = null;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            // Not JSON – proceed with existing string logic
+        }
 
-        if (msg === 'OPEN_SETTINGS') {
+        if (parsed && parsed.type) {
+            // Delegate JSON messages to a dedicated handler
+            await handleJsonMessage(parsed,'PRINT', {
+                connectAndPrint,
+                init,
+                setSettingsVisible,
+                webViewRef,
+            });
+            return;
+        }
+
+        // ---------- Existing string-based logic (unchanged) ----------
+        if (raw === 'OPEN_SETTINGS') {
             init();
             setSettingsVisible(true);
-        } else if (msg === 'navigationStateChange') {
-            // Check if we can actually go back
+        } else if (raw === 'navigationStateChange') {
             if (webViewRef.current) {
                 webViewRef.current.injectJavaScript(`
-                    (function() {
-                        window.ReactNativeWebView.postMessage('canGoBack:' + (window.history.length > 1));
-                    })();
-                `);
+                (function() {
+                    window.ReactNativeWebView.postMessage('canGoBack:' + (window.history.length > 1));
+                })();
+            `);
             }
-        } else if (msg.startsWith('canGoBack:')) {
-            const canGoBack = msg.split(':')[1] === 'true';
+        } else if (raw.startsWith('canGoBack:')) {
+            const canGoBack = raw.split(':')[1] === 'true';
             if (webViewRef.current) {
                 webViewRef.current.canGoBack = canGoBack;
             }
         } else {
-            await connectAndPrint(msg);
+            await connectAndPrint(raw);
+        }
+    };
+
+    // utils/jsonMessageHandler.js (or inside App.js as a separate function)
+    const handleJsonMessage = async (parsed,action, appContext) => {
+        // appContext can be an object with all the methods you need
+        const {
+            connectAndPrint,
+            init,
+            setSettingsVisible,
+            webViewRef
+        } = appContext;
+        debugger;
+        switch (action) {
+            case 'PRINT':
+                // Generate receipt text using the native formatter
+                const receiptText = buildReceiptText(parsed); // from receiptFormatter.js
+                await connectAndPrint(receiptText);
+                break;
+
+            case 'OPEN_SETTINGS':
+                await init();
+                setSettingsVisible(true);
+                break;
+
+            // Add more cases as needed
+            default:
+                console.warn('Unknown JSON message type:', parsed.type);
         }
     };
 
@@ -224,6 +272,14 @@ useEffect(() => {
                     onMessage={onMessage}
                     onNavigationStateChange={(navState) => {
                         webViewRef.current.canGoBack = navState.canGoBack;
+                    }}
+                    onError={(syntheticEvent) => {
+                        const { nativeEvent } = syntheticEvent;
+                        console.warn('WebView error: ', nativeEvent);
+                    }}
+                    onHttpError={(syntheticEvent) => {
+                        const { nativeEvent } = syntheticEvent;
+                        console.warn('HTTP error: ', nativeEvent);
                     }}
                     style={{ flex: 1 }}
                     androidLayerType="hardware"
