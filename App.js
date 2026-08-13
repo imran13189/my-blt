@@ -28,71 +28,71 @@ import { BleManager, State } from 'react-native-ble-plx';
 const PRINTER_KEY = 'SELECTED_PRINTER';
 
 const App = () => {
-      const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
     const [printerList, setPrinterList] = useState([]);
     const [connectedPrinterMac, setConnectedPrinterMac] = useState(null);
     const [selectedPrinter, setSelectedPrinter] = useState(null);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const webViewRef = useRef(null);
 
-  const manager = new BleManager();
+    const manager = new BleManager();
 
-const init = async () => {
-    await requestPermissions();
+    const init = async () => {
+        await requestPermissions();
 
-    manager.onStateChange((state) => {
-        if (state === State.PoweredOn) {
-            initializePrinterList();
-        } else {
-            Alert.alert(
-                'Bluetooth Disabled',
-                'Please enable Bluetooth to use the printer.',
-                [
-                    {
-                        text: 'Open Settings',
-                        onPress: () => {
-                            if (Platform.OS === 'android') {
-                                Linking.openSettings();
-                            } else {
-                                Linking.openURL('App-Prefs:root=Bluetooth');
-                            }
+        manager.onStateChange((state) => {
+            if (state === State.PoweredOn) {
+                initializePrinterList();
+            } else {
+                Alert.alert(
+                    'Bluetooth Disabled',
+                    'Please enable Bluetooth to use the printer.',
+                    [
+                        {
+                            text: 'Open Settings',
+                            onPress: () => {
+                                if (Platform.OS === 'android') {
+                                    Linking.openSettings();
+                                } else {
+                                    Linking.openURL('App-Prefs:root=Bluetooth');
+                                }
+                            },
                         },
-                    },
-                    { text: 'Cancel', style: 'cancel' },
-                ]
-            );
+                        { text: 'Cancel', style: 'cancel' },
+                    ]
+                );
+            }
+        }, true);
+    };
+
+    const initializePrinterList = async () => {
+        try {
+            BLEPrinter.init();
+            const devices = await BLEPrinter.getDeviceList();
+            setPrinterList(devices);
+
+            const savedMac = await AsyncStorage.getItem(PRINTER_KEY);
+            if (savedMac) {
+                setSelectedPrinter(savedMac);
+            }
+
+            if (devices.length === 0) {
+                Alert.alert('No Devices', 'No Bluetooth printers found.');
+            }
+        } catch (err) {
+            Alert.alert('Error', err.message || 'Failed to initialize printer');
         }
-    }, true);
-};
+    };
 
-const initializePrinterList = async () => {
-    try {
-        BLEPrinter.init();
-        const devices = await BLEPrinter.getDeviceList();
-        setPrinterList(devices);
+    useEffect(() => {
+        init();
+        return () => manager.destroy(); // Cleanup
+    }, []);
 
-        const savedMac = await AsyncStorage.getItem(PRINTER_KEY);
-        if (savedMac) {
-            setSelectedPrinter(savedMac);
-        }
-
-        if (devices.length === 0) {
-            Alert.alert('No Devices', 'No Bluetooth printers found.');
-        }
-    } catch (err) {
-        Alert.alert('Error', err.message || 'Failed to initialize printer');
-    }
-};
-
-useEffect(() => {
-   init();
-    return () => manager.destroy(); // Cleanup
-}, []);
-
-useEffect(() => {
-    const backAction = async () => {
-        if (webViewRef.current && webViewRef.current.canGoBack) {
-            webViewRef.current.injectJavaScript(`
+    useEffect(() => {
+        const backAction = async () => {
+            if (webViewRef.current && webViewRef.current.canGoBack) {
+                webViewRef.current.injectJavaScript(`
                 (function() {
                     if (window.history && window.history.length > 1) {
                         window.history.back();
@@ -101,16 +101,16 @@ useEffect(() => {
                     return false;
                 })();
             `);
+                return true;
+            }
+            BackHandler.exitApp();
             return true;
-        }
-        BackHandler.exitApp();
-        return true;
-    };
+        };
 
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+        const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
 
-    return () => backHandler.remove();
-}, []);
+        return () => backHandler.remove();
+    }, []);
 
 
     const requestPermissions = async () => {
@@ -147,7 +147,7 @@ useEffect(() => {
                 heighttimes: 1,
             };
 
-            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_A}${text}\n`, opts);
+            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_B}${text}\n`, opts);
             //await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_B}Thank you!\n`, opts);
 
             Alert.alert('Success', 'Printed successfully!');
@@ -169,7 +169,7 @@ useEffect(() => {
 
         if (parsed && parsed.type) {
             // Delegate JSON messages to a dedicated handler
-            await handleJsonMessage(parsed,'PRINT', {
+            await handleJsonMessage(parsed, 'PRINT', {
                 connectAndPrint,
                 init,
                 setSettingsVisible,
@@ -201,7 +201,7 @@ useEffect(() => {
     };
 
     // utils/jsonMessageHandler.js (or inside App.js as a separate function)
-    const handleJsonMessage = async (parsed,action, appContext) => {
+    const handleJsonMessage = async (parsed, action, appContext) => {
         // appContext can be an object with all the methods you need
         const {
             connectAndPrint,
@@ -248,7 +248,7 @@ useEffect(() => {
     );
 
     return (
-      <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={styles.safeArea}>
             {/* WebView */}
             <View style={{ flex: 1 }}>
                 {loading && (
