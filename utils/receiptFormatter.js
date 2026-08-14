@@ -1,23 +1,25 @@
 // utils/receiptFormatter.js
 // Pure JavaScript – no browser APIs, no React Native dependencies
 
-// Confirmed working width: 38 chars was safe with no truncation.
-// Adding 2 more characters as requested (to item name column).
-const DEFAULT_LINE_WIDTH = 40;
+// Measured via ruler test print: switched from Font B (condensed, 40 chars)
+// to Font A (larger, clearer) for readability. Font A's real usable width
+// on this printer is 32 characters.
+const DEFAULT_LINE_WIDTH = 32;
 const QTY_COL_WIDTH = 4;
 
 // Column widths for the sale/summary item table (Item | Qty | Rate | Total)
-// Fills the 40-char width:
-// 20 (item) + 1 (space) + 4 (qty) + 1 (space) + 6 (rate) + 1 (space) + 7 (total) = 40
-const SALE_ITEM_COL_WIDTH = 20;    // Item/Barcode column (+2)
+// Fills the 32-char measured width:
+// 14 (item) + 1 (space) + 4 (qty) + 1 (space) + 5 (rate) + 1 (space) + 6 (total) = 32
+const SALE_ITEM_COL_WIDTH = 14;    // Item/Barcode column
 const SALE_QTY_COL_WIDTH = 4;      // Qty column
-const SALE_RATE_COL_WIDTH = 6;     // Rate column
-const SALE_TOTAL_COL_WIDTH = 7;    // Total column
+const SALE_RATE_COL_WIDTH = 5;     // Rate column
+const SALE_TOTAL_COL_WIDTH = 6;    // Total column
 
 // Shared "label ... value" layout for every totals line (Items, Subtotal,
 // CGST, SGST, Total Payable) so the value's right edge always lands on the
-// same character column regardless of label length. Sized for 40-char width.
-const TOTAL_LABEL_WIDTH = 17;
+// same character column regardless of label length. Sized for 32-char width.
+// "CGST (18.00%):" and "Total Payable:" are both 14 chars, so this fits exactly.
+const TOTAL_LABEL_WIDTH = 14;
 
 // Helper functions (copied from your receiptPrinter.js, but cleaned)
 const padRight = (text, length) =>
@@ -103,7 +105,7 @@ export const buildReceiptText = (params) => {
     } else {
         // Header row is built from the SAME column widths used for data rows below,
         // so labels always line up with their columns regardless of lineWidth changes.
-        // Uses width: 20 + 1 + 4 + 1 + 6 + 1 + 7 = 40 chars
+        // Uses Font A measured width: 14 + 1 + 4 + 1 + 5 + 1 + 6 = 32 chars
         lines.push(
             padRight('Item', SALE_ITEM_COL_WIDTH) + ' ' +
             padLeft('Qty', SALE_QTY_COL_WIDTH) + ' ' +

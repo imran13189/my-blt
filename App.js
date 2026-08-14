@@ -147,7 +147,7 @@ const App = () => {
                 heighttimes: 1,
             };
 
-            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_B}${text}\n`, opts);
+            await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_A}${text}\n`, opts);
             //await BLEPrinter.printBill(`${COMMANDS.TEXT_FORMAT.TXT_FONT_B}Thank you!\n`, opts);
 
             Alert.alert('Success', 'Printed successfully!');
