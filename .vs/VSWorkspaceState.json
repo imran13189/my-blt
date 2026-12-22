@@ -1,0 +1,14 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\android",
+    "\\android\\app",
+    "\\android\\app\\src",
+    "\\android\\app\\src\\main",
+    "\\android\\app\\src\\main\\res",
+    "\\android\\gradle",
+    "\\android\\gradle\\wrapper"
+  ],
+  "SelectedNode": "\\android\\app\\src\\main\\res",
+  "PreviewInSolutionExplorer": false
+}
